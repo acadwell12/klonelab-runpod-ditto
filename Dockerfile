@@ -34,6 +34,19 @@ RUN if [ "${BAKE_CHECKPOINTS}" = "1" ]; then \
         snapshot_download('openai/whisper-tiny')"; \
     fi
 
+# Additional Ditto runtime dependencies placed after checkpoint download so GHA cache reuses heavy layers.
+RUN pip install --no-cache-dir \
+    "filetype>=1.2.0" \
+    "imageio>=2.36.0" \
+    "einops>=0.8.0" \
+    "soundfile>=0.13.0" \
+    "cuda-python>=12.4.0" \
+    polygraphy \
+    colored
+
 COPY handler.py /app/handler.py
+
+# Verify every Ditto and handler import succeeds at build time before pushing to GHCR.
+RUN python3 -c "import sys; sys.path.insert(0, '/app/ditto-talkinghead'); from stream_pipeline_offline import StreamSDK; import handler; print('IMPORT_OK')"
 
 CMD ["python3", "-u", "/app/handler.py"]

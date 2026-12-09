@@ -55,13 +55,17 @@ _SESSION_STATE: dict[str, dict[str, Any]] = {}
 
 
 def _resolve_checkpoint_paths() -> tuple[str, str]:
-    """Prefer Network Volume TRT/PyTorch checkpoints when mounted, else baked local checkpoints."""
-    candidates = [
+    """Prefer PyTorch checkpoints by default for cross-GPU compatibility (RTX 4090 / A5000); opt into TRT via DITTO_USE_TRT=1."""
+    use_trt = os.environ.get("DITTO_USE_TRT", "0") == "1"
+    trt_candidates = [
         (VOLUME_ROOT / "ditto_trt_Ampere_Plus", VOLUME_ROOT / "ditto_cfg/v0.4_hubert_cfg_trt.pkl"),
-        (VOLUME_ROOT / "ditto_pytorch", VOLUME_ROOT / "ditto_cfg/v0.4_hubert_cfg_pytorch.pkl"),
         (LOCAL_ROOT / "ditto_trt_Ampere_Plus", LOCAL_ROOT / "ditto_cfg/v0.4_hubert_cfg_trt.pkl"),
+    ]
+    pytorch_candidates = [
+        (VOLUME_ROOT / "ditto_pytorch", VOLUME_ROOT / "ditto_cfg/v0.4_hubert_cfg_pytorch.pkl"),
         (LOCAL_ROOT / "ditto_pytorch", LOCAL_ROOT / "ditto_cfg/v0.4_hubert_cfg_pytorch.pkl"),
     ]
+    candidates = (trt_candidates + pytorch_candidates) if use_trt else (pytorch_candidates + trt_candidates)
     for data_root, cfg_pkl in candidates:
         if data_root.is_dir() and cfg_pkl.is_file():
             return str(data_root), str(cfg_pkl)
