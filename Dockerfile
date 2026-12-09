@@ -46,6 +46,10 @@ RUN pip install --no-cache-dir \
 
 COPY handler.py /app/handler.py
 
+# Ditto compiles its Cython image-blending extension on import.
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
 # Verify every Ditto and handler import succeeds at build time before pushing to GHCR.
 RUN python3 -c "import sys; sys.path.insert(0, '/app/ditto-talkinghead'); from stream_pipeline_offline import StreamSDK; import handler; print('IMPORT_OK')"
 
