@@ -43,6 +43,7 @@ VOLUME_ROOT = Path(os.environ.get("RUNPOD_VOLUME_PATH", "/runpod-volume/klonelab
 LOCAL_ROOT = Path(os.environ.get("DITTO_LOCAL_ROOT", "/app/checkpoints"))
 DEFAULT_STEPS = int(os.environ.get("DITTO_STEPS", "20"))
 WHISPER_MODEL_ID = os.environ.get("WHISPER_MODEL_ID", "openai/whisper-tiny")
+WHISPER_DEVICE = int(os.environ.get("WHISPER_DEVICE", "0"))  # -1 is CPU, for the build check
 
 _LOCK = threading.Lock()
 _DITTO_SDK = None
@@ -142,8 +143,8 @@ def _ensure_models_loaded() -> None:
     whisper_pipe = hf_pipeline(
         "automatic-speech-recognition",
         model=WHISPER_MODEL_ID,
-        device=0,
-        torch_dtype=torch.float16,
+        device=WHISPER_DEVICE,
+        torch_dtype=torch.float16 if WHISPER_DEVICE >= 0 else torch.float32,
     )
 
     _DITTO_SDK = sdk

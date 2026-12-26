@@ -9,18 +9,15 @@ import pickle
 import tempfile
 
 os.environ["DITTO_STEPS"] = "2"
+os.environ["WHISPER_DEVICE"] = "-1"
 
 import torch
-import transformers
 
 torch.cuda.is_available = lambda: True
 torch.cuda.get_device_name = lambda *_: "cpu-smoke-test"
 for cls in (torch.Tensor, torch.nn.Module):
     cls.cuda = lambda self, *a, **k: self
     cls.half = lambda self, *a, **k: self
-
-_pipeline = transformers.pipeline
-transformers.pipeline = lambda *a, **k: _pipeline(*a, **{**k, "device": -1, "torch_dtype": torch.float32})
 
 import handler
 
