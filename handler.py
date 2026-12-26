@@ -10,6 +10,7 @@ Supports three actions over standard Runpod /runsync:
 from __future__ import annotations
 
 import base64
+import copy
 import hashlib
 import io
 import os
@@ -234,6 +235,19 @@ def _setup_sdk_for_portrait(entry: dict[str, Any]) -> None:
         v_min_max_for_clip=sdk.default_kwargs.get("v_min_max_for_clip", None),
         smo_k_d=1,
     )
+    # Mouth shapes are applied relative to a rest pose (d0). Left unset, Ditto takes
+    # the first frame of every chunk, so a chunk that starts mid-word treats an open
+    # mouth as closed. Use one rest pose per portrait: what Ditto predicts for silence.
+    if "restPose" not in entry:
+        frames = sdk.audio2motion.seq_frames
+        torch.manual_seed(0)
+        silent = sdk.audio2motion.lmdm(
+            sdk.audio2motion.s_kp_cond.copy(),
+            np.repeat(_SILENCE_COND_FRAME[None], frames, axis=1),
+            sdk.audio2motion.sampling_timesteps,
+        )
+        entry["restPose"] = sdk.audio2motion.cvt_fmt(silent[:, frames // 2 : frames // 2 + 1])[0]
+        torch.seed()
     sdk.motion_stitch.setup(
         N_d=-1,
         use_d_keys=sdk.default_kwargs.get("use_d_keys", None),
@@ -246,7 +260,7 @@ def _setup_sdk_for_portrait(entry: dict[str, Any]) -> None:
         flag_stitching=sdk.default_kwargs.get("flag_stitching", True),
         is_image_flag=source_info["is_image_flag"],
         x_s_info=source_info["x_s_info_lst"][0],
-        d0=None,
+        d0=copy.deepcopy(entry["restPose"]),
         ch_info=ch_info,
         overall_ctrl_info=sdk.default_kwargs.get("overall_ctrl_info", {"delta_pitch": 2}),
     )
