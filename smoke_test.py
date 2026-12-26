@@ -27,6 +27,10 @@ from core.models.modules.LMDM import LMDM
 _lmdm_init = LMDM.__init__
 LMDM.__init__ = lambda self, *a, **k: _lmdm_init(self, *a, **{**k, "device": "cpu"})
 
+# FP16 autocast is extremely slow on CPU; run Ditto's wrappers in FP32 here.
+_autocast = torch.autocast
+torch.autocast = lambda *a, **k: _autocast("cpu", enabled=False)
+
 # Two video frames per second of audio keeps CPU time and memory small.
 handler.FPS = 2
 

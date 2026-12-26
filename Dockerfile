@@ -68,6 +68,6 @@ print('IMPORT_OK', len(tasks))"
 
 # Run the handler end to end on CPU so code errors fail the build, not a paid GPU worker.
 COPY smoke_test.py /app/smoke_test.py
-RUN if [ "${BAKE_CHECKPOINTS}" = "1" ]; then timeout 1500 python3 -u /app/smoke_test.py; fi
+RUN if [ "${BAKE_CHECKPOINTS}" = "1" ]; then timeout 3000 python3 -u /app/smoke_test.py; fi
 
 CMD ["python3", "-u", "/app/handler.py"]
