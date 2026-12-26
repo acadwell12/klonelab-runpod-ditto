@@ -51,6 +51,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends libegl1 libgles
 
 COPY handler.py /app/handler.py
 
+# Ditto builds its blend extension with -march=native, which ties it to the build
+# machine's CPU and can crash on a different GPU host. Build it for generic x86-64.
+RUN sed -i 's/"-march=native", //' "${DITTO_REPO}/core/utils/blend/blend.pyxbld" \
+    && ! grep -q "march=native" "${DITTO_REPO}/core/utils/blend/blend.pyxbld"
+# Print a Python traceback to the worker log if native code crashes.
+ENV PYTHONFAULTHANDLER=1
+
 # Ditto compiles its Cython image-blending extension on import.
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
