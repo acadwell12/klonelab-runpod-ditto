@@ -42,7 +42,12 @@ RUN pip install --no-cache-dir \
     "soundfile>=0.13.0" \
     "cuda-python>=12.4.0" \
     polygraphy \
-    colored
+    colored \
+    "mediapipe==0.10.18"
+
+# Native graphics libraries MediaPipe loads at runtime.
+RUN apt-get update && apt-get install -y --no-install-recommends libegl1 libgles2 \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY handler.py /app/handler.py
 
@@ -50,7 +55,15 @@ COPY handler.py /app/handler.py
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Verify every Ditto and handler import succeeds at build time before pushing to GHCR.
-RUN python3 -c "import sys; sys.path.insert(0, '/app/ditto-talkinghead'); from stream_pipeline_offline import StreamSDK; import handler; print('IMPORT_OK')"
+# Verify imports before publishing, including the model modules Ditto loads lazily,
+# and open the MediaPipe face landmarker from the baked checkpoints.
+RUN python3 -c "import sys, glob, pkgutil, importlib; sys.path.insert(0, '/app/ditto-talkinghead'); \
+from stream_pipeline_offline import StreamSDK; import handler; \
+import core.aux_models, core.models, core.aux_models.modules, core.models.modules; \
+[importlib.import_module(m.name) for p in (core.aux_models, core.models) for m in pkgutil.walk_packages(p.__path__, p.__name__ + '.')]; \
+from mediapipe.tasks.python import vision, BaseOptions; \
+tasks = glob.glob('/app/checkpoints/**/*.task', recursive=True); \
+[vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(base_options=BaseOptions(model_asset_path=t))).close() for t in tasks]; \
+print('IMPORT_OK', len(tasks))"
 
 CMD ["python3", "-u", "/app/handler.py"]
