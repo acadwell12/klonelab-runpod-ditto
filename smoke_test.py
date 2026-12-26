@@ -21,6 +21,15 @@ for cls in (torch.Tensor, torch.nn.Module):
 
 import handler
 
+# Ditto's motion model defaults to "cuda" and its config does not override it.
+from core.models.modules.LMDM import LMDM
+
+_lmdm_init = LMDM.__init__
+LMDM.__init__ = lambda self, *a, **k: _lmdm_init(self, *a, **{**k, "device": "cpu"})
+
+# Two video frames per second of audio keeps CPU time and memory small.
+handler.FPS = 2
+
 
 def _cpu(value):
     if isinstance(value, dict):
@@ -62,7 +71,7 @@ for sequence, seconds in enumerate((1, 2)):
         pcm16Base64=base64.b64encode(bytes(32000 * seconds)).decode("ascii"),
         **({"motionStateBase64": state} if state else {}),
     )
-    assert out["frameCount"] == 15 * seconds and out["videoBase64"]
+    assert out["frameCount"] == 2 * seconds and out["videoBase64"]
     state = out["motionStateBase64"]
     print(f"SMOKE render {seconds}s ok", flush=True)
 
@@ -73,7 +82,7 @@ out = run(
     action="render", sessionId="smoke", sequence=2, epoch=0, sourceImageBase64=image,
     motionStateBase64=state, pcm16Base64=base64.b64encode(bytes(32000)).decode("ascii"),
 )
-assert out["frameCount"] == 15
+assert out["frameCount"] == 2
 print("SMOKE cross-worker render ok", flush=True)
 
 assert "transcript" in run(action="transcribe", pcm16Base64=base64.b64encode(bytes(32000)).decode("ascii"))
