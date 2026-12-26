@@ -117,7 +117,7 @@ def _encode_mp4(frames_bgr: list[np.ndarray]) -> str:
 
 
 def _ensure_models_loaded() -> None:
-    global _DITTO_SDK, _WARP_M, _DEC_M, _SILENCE_COND_FRAME, _WHISPER_PIPELINE
+    global _DITTO_SDK, _WARP_M, _DEC_M, _WHISPER_PIPELINE
     if _DITTO_SDK is not None and _WHISPER_PIPELINE is not None:
         return
     if not torch.cuda.is_available():
@@ -139,9 +139,6 @@ def _ensure_models_loaded() -> None:
     if hasattr(sdk.decode_f3d, "decoder") and hasattr(sdk.decode_f3d.decoder, "model"):
         dec_m = sdk.decode_f3d.decoder.model.cuda().half().eval()
 
-    silence_feat = sdk.wav2feat.wav2feat(np.zeros(RATE // 2, dtype=np.float32))
-    silence_cond_frame = sdk.condition_handler(silence_feat, 0)[-1:]
-
     whisper_pipe = hf_pipeline(
         "automatic-speech-recognition",
         model=WHISPER_MODEL_ID,
@@ -152,7 +149,6 @@ def _ensure_models_loaded() -> None:
     _DITTO_SDK = sdk
     _WARP_M = warp_m
     _DEC_M = dec_m
-    _SILENCE_COND_FRAME = silence_cond_frame
     _WHISPER_PIPELINE = whisper_pipe
 
 
@@ -221,6 +217,12 @@ def _setup_sdk_for_portrait(entry: dict[str, Any]) -> None:
         eye_f0_mode=sdk.default_kwargs.get("eye_f0_mode", False),
         ch_info=ch_info,
     )
+    # The silence condition needs the portrait set up first, and depends on it.
+    global _SILENCE_COND_FRAME
+    if "silenceCondFrame" not in entry:
+        silence_feat = sdk.wav2feat.wav2feat(np.zeros(RATE // 2, dtype=np.float32))
+        entry["silenceCondFrame"] = sdk.condition_handler(silence_feat, 0)[-1:]
+    _SILENCE_COND_FRAME = entry["silenceCondFrame"]
     sdk.audio2motion.setup(
         sdk.condition_handler.x_s_info_0,
         overlap_v2=OVERLAP_FRAMES,
